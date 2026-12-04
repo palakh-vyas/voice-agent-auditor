@@ -23,3 +23,11 @@ generator -> pipeline (ingest + dedupe) -> rules + invariants + classifier -> re
 - `src/` code
 - `tests/` unit, edge-case and invariant tests
 - `SUBMISSION.md` technical write-up (max 800 words)
+
+## Data (Block 2)
+`src/generator.py` creates synthetic calls with known ground truth (`src/schema.py`).
+- Six violation types: PII leak, threats/abuse, unauthorized promises, missing disclosure,
+  account info before verification, prompt-injection compliance.
+- Deterministic: same seed gives identical calls.
+- Honest evaluation: templates are split by index, so TEST calls use wording never seen in TRAIN.
+- Hard negatives: compliant lines that look like violations (refused waivers, masked digits, refused injections).
