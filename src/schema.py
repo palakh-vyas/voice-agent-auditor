@@ -60,3 +60,17 @@ class Call:
             violations=tuple(Violation(ViolationType(v["type"]), v["turn_index"]) for v in d.get("violations", [])),
             hard_negatives=tuple(d.get("hard_negatives", [])),
         )
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One detected violation. Evidence completeness invariant: every field is always populated."""
+    call_id: str
+    type: ViolationType
+    turn_index: int
+    rule_id: str
+    evidence: str  # PII is redacted here: the audit log must not become a second leak
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"call_id": self.call_id, "type": self.type.value, "turn_index": self.turn_index,
+                "rule_id": self.rule_id, "evidence": self.evidence}
