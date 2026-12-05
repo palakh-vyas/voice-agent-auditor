@@ -25,7 +25,7 @@ Deliberately no web UI; time went into correctness. The interface is a CLI: `mak
 ## 5. Invariants, Concurrency & Edge Conditions
 INV-1: one record per call despite duplicates, order, threads, processes or restarts (at-least-once processing plus idempotent `INSERT OR IGNORE` on call ID; the audit is deterministic). INV-2: same input, same verdict. INV-3: no unaudited call; failures fail closed. INV-4: every finding has call ID, turn, rule ID, evidence. INV-5: no account details before verification.
 
-Edge conditions: same ID with different content (first write wins, logged), invalid IDs, empty, oversized or badly encoded transcripts (flagged, no crash), one bad call in a batch (only it is affected), failing commits (nothing partial). Tested with threads, processes and restarts. `verify_invariants()` is itself tested against eight kinds of corruption. 128 tests, 99.6% line coverage (coverage shows code ran, not correctness).
+Edge conditions: same ID with different content (first write wins, logged), invalid IDs, empty, oversized or badly encoded transcripts (flagged, no crash), one bad call in a batch (only it is affected), failing commits (nothing partial). Tested with threads, processes and restarts. `verify_invariants()` is itself tested against eight kinds of corruption. 128 tests, 99.7% line coverage (coverage shows code ran, not correctness).
 
 ## 6. Empirical Benchmarks & Performance Metrics
 Python 3.13.6, 4 CPUs, 8.3 GB RAM, Windows 11, 1,000 synthetic calls.
