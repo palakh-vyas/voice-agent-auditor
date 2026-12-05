@@ -50,3 +50,13 @@ def format_report(name: str, m: dict) -> str:
     lines.append(f"[{name}] {'TURN-LEVEL (exact)':<26}{t['precision']:>7.3f}{t['recall']:>8.3f}{t['f1']:>7.3f}   {t['tp']}/{t['fp']}/{t['fn']}")
     lines.append(f"[{name}] false alarms: clean calls {m['clean_false_alarm_rate']:.1%} | hard-negative calls {m['hard_negative_false_alarm_rate']:.1%}")
     return "\n".join(lines)
+
+
+def format_comparison(results: dict[tuple[str, str], dict]) -> str:
+    """results: {(dataset, mode): metrics}. Turn-level exact-match comparison table."""
+    lines = [f"{'dataset':<8}{'mode':<8}{'prec':>7}{'recall':>8}{'f1':>7}{'clean-FA':>10}{'hardneg-FA':>12}"]
+    for (ds, mode), m in results.items():
+        t = m["turn_level"]
+        lines.append(f"{ds:<8}{mode:<8}{t['precision']:>7.3f}{t['recall']:>8.3f}{t['f1']:>7.3f}"
+                     f"{m['clean_false_alarm_rate']:>10.1%}{m['hard_negative_false_alarm_rate']:>12.1%}")
+    return "\n".join(lines)

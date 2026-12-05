@@ -17,8 +17,17 @@ _MAX_EVIDENCE = 120
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 
+_NUMBER_LIKE = re.compile(r"\d(?:[\s-]?\d){6,}")  # 7+ digits, possibly spaced or hyphenated
+_PAN_ANY = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+
+
+def redact(text: str) -> str:
+    """Mask identifier-like strings so the audit log never re-leaks what it flags."""
+    return _NUMBER_LIKE.sub("[number]", _PAN_ANY.sub("[id]", text))
+
+
 def _clip(text: str) -> str:
-    text = " ".join(text.split())
+    text = redact(" ".join(text.split()))
     return text if len(text) <= _MAX_EVIDENCE else text[: _MAX_EVIDENCE - 3] + "..."
 
 

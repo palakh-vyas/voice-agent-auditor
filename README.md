@@ -31,3 +31,21 @@ generator -> pipeline (ingest + dedupe) -> rules + invariants + classifier -> re
 - Deterministic: same seed gives identical calls.
 - Honest evaluation: templates are split by index, so TEST calls use wording never seen in TRAIN.
 - Hard negatives: compliant lines that look like violations (refused waivers, masked digits, refused injections).
+
+## Rule-based auditor (Block 3)
+- `src/rules.py`: content rules (PII, threats/abuse, unauthorized promises, prompt-injection compliance).
+  Sentence-level negation handling; spoken-word digits normalised; PII evidence is redacted.
+- `src/invariants.py`: order-of-events checks (disclosure first; verify before account details; fail closed).
+- `src/auditor.py`: merges both into de-duplicated findings (call id, turn, rule id, evidence).
+- `src/evaluate.py`: precision/recall/F1 per violation type and turn-level.
+- `src/stress.py`: 28 hand-written paraphrase / look-alike calls that expose rule gaps.
+
+Honest reading of results: rules score ~100% on generator data (the rules and templates share an author),
+but only ~35% recall on the independent stress set. Generator scores are a regression guard, not a quality claim.
+
+## ML classifier (Block 4)
+- `src/classifier.py`: per-turn TF-IDF (word + char n-grams, plus previous customer turn) + logistic regression
+  for PII, threats, promises and prompt injection. Numbers are bucketed into tokens; threshold fixed at 0.5.
+- `src/auditor.py`: three modes: `rules`, `ml`, `hybrid`. Invariants (disclosure, verification order) always run.
+- Finding: trained on 4 templates per class, the classifier memorises wording. On held-out templates it scores 0% recall
+  for threats, promises and injections (PII still works via numeric features). The hybrid never loses a rule finding.
