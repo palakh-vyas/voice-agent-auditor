@@ -1,7 +1,7 @@
 PYTHON ?= python3
 IMAGE  ?= yubi-p4
 
-.PHONY: run test docker-run install
+.PHONY: run run-local test coverage install
 
 install:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -17,3 +17,7 @@ run-local:
 
 test:
 	$(PYTHON) -m pytest -q
+
+# Tests plus a coverage report; fails if coverage drops below 95%
+coverage:
+	$(PYTHON) -m pytest -q --cov=src --cov-report=term-missing --cov-fail-under=95

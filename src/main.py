@@ -104,5 +104,5 @@ def main(out_dir: str = "output", n_train: int = 3000, n_test: int = 1000, seed:
     _pipeline_demo(out, clf, test, seed)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()

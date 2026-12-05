@@ -57,3 +57,21 @@ ordering, threads, processes or restarts (at-least-once processing + idempotent 
 - Fail closed: checker crash, empty/oversized/badly-encoded transcript -> `REVIEW_REQUIRED`; poison calls are isolated.
 - Invalid ids are REJECTED and logged. Labels are never read. Exception messages are never stored (they can hold PII).
 - `verify_invariants()` independently re-checks: no unaudited call, one record per id, every submission has an outcome.
+
+## Invariants and where they are proven (`tests/test_system_invariants.py`)
+| ID | Invariant | Test |
+|----|-----------|------|
+| INV-1 | A call submitted N times (any order, threads, processes, restarts) has exactly one audit record | `test_inv1_exactly_once`, `test_exactly_once_across_processes`, `test_survives_restart_without_reprocessing` |
+| INV-2 | Same input gives identical verdicts regardless of order, batching or worker count | `test_inv2_determinism_across_runs_orders_and_workers` |
+| INV-3 | No unaudited call: crashes and malformed input fail closed to `REVIEW_REQUIRED` | `test_inv3_no_unaudited_calls_even_when_everything_fails` |
+| INV-4 | Every finding carries call id, agent turn, rule id and (redacted) evidence | `test_inv4_every_violation_has_call_turn_rule_and_evidence` |
+| INV-5 | No account details before verification | `test_inv5_no_account_details_before_verification` |
+| - | A failed commit leaves nothing partial (atomicity) | `test_commit_is_atomic_a_failure_midway_leaves_nothing_behind` |
+| - | The verifier itself detects each kind of corruption | `test_verifier_detects_each_kind_of_corruption` |
+
+## Testing
+```
+make test       # all tests
+make coverage   # tests + line coverage, fails below 95% (currently 100% of lines)
+```
+Line coverage shows the code was executed, not that it is correct: the stress set is the quality evidence.
