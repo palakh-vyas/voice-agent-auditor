@@ -75,3 +75,16 @@ make test       # all tests
 make coverage   # tests + line coverage, fails below 95% (currently 100% of lines)
 ```
 Line coverage shows the code was executed, not that it is correct: the stress set is the quality evidence.
+
+## Benchmarks (Block 7)
+```
+make bench                              # 1,000 calls, 120 s timeout (also printed at the end of make run)
+make bench ARGS="--calls 20000"         # bigger run, opt-in only
+make bench ARGS="--processes 4 --calls 5000"   # opt-in multiprocessing stage (rules mode)
+```
+`src/benchmark.py` reports per-call latency (p50/p95/p99/max), throughput for four configurations (rules, hybrid,
+full pipeline in memory, full pipeline with a SQLite file), turn-level precision and recall with 95% Wilson intervals,
+and the hardware used. Every stage is computed once (`audit_all_modes` derives rules/ml/hybrid from one pass), a global
+timeout turns a slow stage into `SKIPPED` instead of a hang, and multiprocessing is skipped on one CPU or small inputs.
+Measured numbers cover the audit only; data generation and classifier training are excluded.
+Requirement for scale: 100,000 calls/day is about 1.16 calls/s on average, so the report shows the headroom over that rate.

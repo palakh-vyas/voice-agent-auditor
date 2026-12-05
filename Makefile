@@ -1,7 +1,7 @@
 PYTHON ?= python3
 IMAGE  ?= yubi-p4
 
-.PHONY: run run-local test coverage install
+.PHONY: run run-local test coverage install bench
 
 install:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -21,3 +21,7 @@ test:
 # Tests plus a coverage report; fails if coverage drops below 95%
 coverage:
 	$(PYTHON) -m pytest -q --cov=src --cov-report=term-missing --cov-fail-under=95
+
+# Lean benchmark: 1,000 calls, 120 s timeout. Larger runs are opt-in: make bench ARGS="--calls 20000"
+bench:
+	$(PYTHON) -m src.benchmark $(ARGS)

@@ -7,7 +7,8 @@ import random
 from dataclasses import replace
 from pathlib import Path
 
-from .auditor import MODES, audit_calls
+from .auditor import audit_all_modes, audit_calls
+from .benchmark import format_benchmark, run_benchmark
 from .classifier import TurnClassifier
 from .dataio import write_jsonl
 from .evaluate import evaluate, format_comparison
@@ -92,16 +93,19 @@ def main(out_dir: str = "output", n_train: int = 3000, n_test: int = 1000, seed:
     clf = TurnClassifier().fit(train)
     print(f"\nClassifier trained on {n_train} train-split calls in {time.perf_counter() - t0:.1f}s (threshold fixed at {clf.threshold}).")
 
-    results = {}
+    results, acc = {}, {}
     for name, calls in (("test", test), ("stress", stress)):
-        for mode in MODES:
-            results[(name, mode)] = evaluate(calls, audit_calls(calls, clf, mode))
+        for mode, findings in audit_all_modes(calls, clf).items():  # each stage computed once, modes derived
+            results[(name, mode)] = acc[f"{name}/{mode}"] = evaluate(calls, findings)
     print("\n== Rules vs ML vs hybrid (turn-level exact match) ==")
     print("test   = generator calls with HELD-OUT template wording (easy for rules: same author)")
     print("stress = 28 hand-written paraphrase / look-alike calls (the honest number)")
     print(format_comparison(results))
 
     _pipeline_demo(out, clf, test, seed)
+
+    print("\n== Benchmark (small run: 1,000 calls, 120 s timeout; the 100,000-call run is never automatic) ==")
+    print(format_benchmark(run_benchmark(clf, test, stress, accuracy=acc)))
 
 
 if __name__ == "__main__":  # pragma: no cover

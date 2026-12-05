@@ -47,3 +47,16 @@ def audit_calls(calls: list[Call], classifier: TurnClassifier | None = None, mod
             fs += ml.get(c.call_id, [])
         out[c.call_id] = _merge(fs)
     return out
+
+
+def audit_all_modes(calls: list[Call], classifier: TurnClassifier) -> dict[str, dict[str, list[Finding]]]:
+    """All three modes from ONE pass: rules, invariants and ML findings are each computed once per call,
+    then combined. Output is identical to calling audit_calls() once per mode (a test proves it)."""
+    ml = classifier.findings(calls)
+    out: dict[str, dict[str, list[Finding]]] = {m: {} for m in MODES}
+    for c in calls:
+        inv, rules, mlf = check_invariants(c), run_rules(c), ml.get(c.call_id, [])
+        out["rules"][c.call_id] = _merge(inv + rules)
+        out["ml"][c.call_id] = _merge(inv + mlf)
+        out["hybrid"][c.call_id] = _merge(inv + rules + mlf)
+    return out
