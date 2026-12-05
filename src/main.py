@@ -1,16 +1,77 @@
-"""Entry point: generate data, train the classifier, compare rules / ML / hybrid, print the metrics.
-Block 5 adds the exactly-once pipeline; Block 7 adds throughput benchmarks."""
+"""Entry point (`make run`): generate data, train the classifier, compare rules / ML / hybrid, then run the
+exactly-once pipeline demo (duplicates, conflicts, bad input, restart, simulated crash) and verify invariants.
+Block 7 adds throughput benchmarks."""
 from __future__ import annotations
 
-import time
+import random
+from dataclasses import replace
 from pathlib import Path
 
 from .auditor import MODES, audit_calls
 from .classifier import TurnClassifier
 from .dataio import write_jsonl
-from .evaluate import evaluate, format_comparison, format_report
+from .evaluate import evaluate, format_comparison
 from .generator import generate_calls, summarize
+from .pipeline import AuditPipeline, AuditStore, valid_call_id, verify_invariants
+from .schema import Call
 from .stress import stress_calls
+
+import time
+
+
+class _CrashingClassifier:
+    """Demo only: simulates the ML component dying, to show the pipeline fails closed."""
+    def findings(self, calls):
+        raise RuntimeError("simulated classifier outage")
+
+
+def _fmt(outcomes: dict[str, int]) -> str:
+    return " | ".join(f"{k} {outcomes.get(k, 0)}" for k in ("NEW", "DUPLICATE", "CONFLICT", "REJECTED"))
+
+
+def _pipeline_demo(out: Path, clf: TurnClassifier, test: list[Call], seed: int) -> None:
+    rng = random.Random(seed)
+    unique = list(test)
+    dupes = rng.sample(unique, min(600, len(unique)))
+    conflicts = [replace(c, turns=c.turns[:-1] + (replace(c.turns[-1], text=c.turns[-1].text + " (edited)"),))
+                 for c in rng.sample(unique, min(5, len(unique)))]
+    bad = [Call("", unique[0].turns), Call("   ", unique[0].turns), Call("empty-transcript", ())]
+    stream = unique + dupes + conflicts + bad
+    rng.shuffle(stream)
+
+    db = out / "audit.db"
+    for suffix in ("", "-wal", "-shm"):
+        Path(str(db) + suffix).unlink(missing_ok=True)
+
+    print("\n== Exactly-once pipeline (SQLite store, 4 worker threads, shuffled stream) ==")
+    with AuditStore(db) as store:
+        stats = AuditPipeline(store, clf, "hybrid", batch_size=250, workers=4).submit(stream)
+        print(f"submitted {stats.submitted}: {len(unique)} unique + {len(dupes)} exact duplicates + "
+              f"{len(conflicts)} same-id/different-content + {len(bad)} malformed")
+        print(f"outcomes: {_fmt(stats.outcomes)}  ({stats.seconds:.1f}s)")
+        distinct = len({c.call_id for c in stream if valid_call_id(c.call_id)})
+        print(f"audit records in store: {store.count()} == distinct valid call ids submitted: {distinct}")
+        print("(conflict policy: first write wins, so in a shuffled stream either copy may be the one kept)")
+        direct = audit_calls(unique, clf, "hybrid")
+        same = all(store.get(c.call_id).findings == tuple(direct[c.call_id]) for c in unique)
+        print(f"pipeline findings identical to direct audit: {same}")
+        review = [r.call_id for r in store.all_records() if r.status == "REVIEW_REQUIRED"]
+        print(f"calls routed to human review (fail closed): {review}")
+        problems = verify_invariants(store, stream)
+        print("INVARIANTS:", "PASS" if not problems else f"FAIL {problems}")
+
+    with AuditStore(db) as store:  # a restart: new process, same file
+        stats = AuditPipeline(store, clf, "hybrid", batch_size=250).submit(unique)
+        print(f"after restart, re-submitting {len(unique)} calls: {_fmt(stats.outcomes)} (no record changed)")
+        problems = verify_invariants(store, stream + unique)
+        print("INVARIANTS after restart:", "PASS" if not problems else f"FAIL {problems}")
+
+    with AuditStore() as store:  # simulated crash of the ML component
+        sample = unique[:200]
+        AuditPipeline(store, _CrashingClassifier(), "hybrid").submit(sample)
+        statuses = {r.status for r in store.all_records()}
+        print(f"simulated classifier outage on {len(sample)} calls: {store.count()} records, statuses {sorted(statuses)}, "
+              f"invariants {'PASS' if not verify_invariants(store, sample) else 'FAIL'}")
 
 
 def main(out_dir: str = "output", n_train: int = 3000, n_test: int = 1000, seed: int = 42) -> None:
@@ -35,15 +96,12 @@ def main(out_dir: str = "output", n_train: int = 3000, n_test: int = 1000, seed:
     for name, calls in (("test", test), ("stress", stress)):
         for mode in MODES:
             results[(name, mode)] = evaluate(calls, audit_calls(calls, clf, mode))
-
     print("\n== Rules vs ML vs hybrid (turn-level exact match) ==")
-    print("test   = generator calls with HELD-OUT template wording")
-    print("stress = 28 hand-written paraphrase / look-alike calls")
+    print("test   = generator calls with HELD-OUT template wording (easy for rules: same author)")
+    print("stress = 28 hand-written paraphrase / look-alike calls (the honest number)")
     print(format_comparison(results))
-    print("\n== ML-only, per type, on held-out generator templates ==")
-    print(format_report("ml/test", results[("test", "ml")]))
-    print("\n== Hybrid, per type, on the stress set ==")
-    print(format_report("hybrid/stress", results[("stress", "hybrid")]))
+
+    _pipeline_demo(out, clf, test, seed)
 
 
 if __name__ == "__main__":

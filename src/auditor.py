@@ -22,6 +22,9 @@ def _merge(findings: list[Finding]) -> list[Finding]:
     return merged
 
 
+merge_findings = _merge  # public alias used by the pipeline
+
+
 def audit_call(call: Call) -> list[Finding]:
     """Pure, rules-only audit of one call: same call -> same findings, same order."""
     return _merge(run_rules(call) + check_invariants(call))

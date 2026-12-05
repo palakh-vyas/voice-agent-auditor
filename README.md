@@ -49,3 +49,11 @@ but only ~35% recall on the independent stress set. Generator scores are a regre
 - `src/auditor.py`: three modes: `rules`, `ml`, `hybrid`. Invariants (disclosure, verification order) always run.
 - Finding: trained on 4 templates per class, the classifier memorises wording. On held-out templates it scores 0% recall
   for threats, promises and injections (PII still works via numeric features). The hybrid never loses a rule finding.
+
+## Exactly-once pipeline (Block 5)
+`src/pipeline.py`: for every valid `call_id` there is exactly ONE immutable audit record, regardless of duplicates,
+ordering, threads, processes or restarts (at-least-once processing + idempotent SQLite write keyed by call_id).
+- Duplicate (same id + content hash): logged DUPLICATE. Conflict (same id, different content): first write wins, logged CONFLICT.
+- Fail closed: checker crash, empty/oversized/badly-encoded transcript -> `REVIEW_REQUIRED`; poison calls are isolated.
+- Invalid ids are REJECTED and logged. Labels are never read. Exception messages are never stored (they can hold PII).
+- `verify_invariants()` independently re-checks: no unaudited call, one record per id, every submission has an outcome.
